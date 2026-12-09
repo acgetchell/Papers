@@ -1,7 +1,7 @@
 # Working in Papers
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing tooling and
-[docs/BUILDING.md](docs/BUILDING.md) before changing paper builds or inputs.
+Read [docs/BUILDING.md](docs/BUILDING.md) before changing tooling, paper builds,
+or pinned inputs.
 
 - Preserve author-owned manuscript prose, claims, captions, attribution, and
   existing TODOs. Mechanical TeX, bibliography, figure-path, and build changes
@@ -29,6 +29,6 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing tooling and
   without the maintainer's explicit request.
 - Git mutations require maintainer authorization. Follow established branch
   names, otherwise use `<type>/<short-kebab-description>` without agent prefixes.
-- Keep README focused on navigation and quickstart; CONTRIBUTING owns contributor
-  checks; BUILDING owns reproduction and deliberate input updates. Sort command
-  definitions and reference tables lexicographically.
+- Keep README focused on navigation and quickstart. Document tooling checks,
+  reproduction, and deliberate input updates in BUILDING. Sort command definitions
+  and reference tables lexicographically.

@@ -4,11 +4,11 @@ import importlib.util
 import re
 import shutil
 import sys
-from importlib.resources import files
 from pathlib import Path
 
 import pytest
 import yaml
+from research_repo_tools.changelog import template
 from research_repo_tools.config import load
 from research_repo_tools.paper_dates import read_source_date
 from research_repo_tools.process import run_command
@@ -33,7 +33,7 @@ def test_pinned_inputs_are_complete() -> None:
 
 
 def test_python_bootstrap_is_the_published_shared_template() -> None:
-    expected = files("research_repo_tools").joinpath("templates/python-bootstrap.py").read_bytes()
+    expected = template("python-bootstrap.py").encode()
     assert (ROOT / "tooling/python-bootstrap.py").read_bytes() == expected
 
 

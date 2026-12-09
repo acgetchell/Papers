@@ -1,0 +1,22 @@
+[actions]
+"astral-sh/setup-uv" = "latest"
+"github/codeql-action/analyze" = "v4.39.0"
+"github/codeql-action/init" = "v4.39.0"
+"github/codeql-action/upload-sarif" = "v4.39.0"
+
+[consistency]
+actions = [
+  "astral-sh/setup-uv",
+  "github/codeql-action/analyze",
+  "github/codeql-action/init",
+  "github/codeql-action/upload-sarif",
+]
+
+[[consistency.releases]]
+actions = [
+  "github/codeql-action/analyze",
+  "github/codeql-action/init",
+  "github/codeql-action/upload-sarif",
+]
+tag = "v4.39.0"
+commit = "6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee"

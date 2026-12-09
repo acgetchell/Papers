@@ -48,7 +48,7 @@ def report_advisories(source: str, category: str, diagnostics: list[str]) -> Non
     for line in details.splitlines():
         # Tool output must not become a GitHub Actions workflow command.
         print(f"    {line}")
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY", "")
     if summary:
         excerpt = "\n".join(details.splitlines()[:100])[:8000]
         if excerpt != details:

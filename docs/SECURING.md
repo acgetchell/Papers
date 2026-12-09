@@ -89,6 +89,10 @@ the rule applies to alerts introduced on changed lines in PRs. See
 
 ## Security workflows
 
+Run `just security` locally for both the root lockfile and secret scans, or use
+`just security-osv` and `just security-secrets` individually.
+`just security-workflows --require-online` runs the authenticated workflow audit.
+
 Gitleaks and OSV run on PRs, `main` pushes, weekly schedules, and manual dispatch
 through `research-repo-tools`. Gitleaks scans full reachable history and current
 inputs; OSV scans the root `uv.lock`. Validated JSON/SARIF security reports are
@@ -134,9 +138,16 @@ Dependabot's weekly GitHub Actions updates and seven-day cooldown remain
 enabled. Hosted uv version updates are paused until its updater supports the
 inherited Python 3.15 baseline. Keep the dependency graph enabled: its separate
 uv graph jobs may still fail until upstream support lands. OSV continues to
-audit the actual root lockfile. Use `just update-python-dependencies` for
-deliberate Python updates and the shared adoption flow for shared-package
-upgrades, followed by `just ci`.
+audit the actual root lockfile. Use [`just update`](BUILDING.md#tooling-checks-and-updates)
+for Python dependencies while [Dependabot's Python 3.15 support](https://github.com/dependabot/dependabot-core/issues/16524)
+is pending.
+
+The setup-uv and CodeQL pins are maintained together across workflows and the
+setup composite. For a CodeQL update, set all three selectors and the reviewed
+tag and commit in `.github/action-updates.toml`. Preview changes with
+`just update-actions --dry-run`, apply them with `just update-actions`, and
+verify the pins offline with `just actions-check`. Dependabot manages the
+remaining Actions updates.
 
 The Dependabot caller reuses the approval workflow at the exact
 `research-repo-tools` v0.2.3 commit. It runs from trusted base-branch policy,

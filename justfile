@@ -5,16 +5,32 @@ managed := rrt + " toolchain run --"
 paper_rrt := rrt + " --root . --config tooling/papers.toml"
 paper_managed := paper_rrt + " toolchain run --"
 paper_source := "delaunay-validation/validation.tex"
+actions_inputs := ".github/workflows .github/actions/setup-just/action.yml"
+toml_inputs := ".github/action-updates.toml delaunay-validation/inputs.toml dependency-sources.toml pyproject.toml rust-toolchain.toml tooling/papers.toml typos.toml"
+
+[private]
+_check-policy: lock-check justfile-check actions-check workflow-allowlist-check
+
+[private]
+_check-sources: python-check toml-check markdown-check shell-check workflow-check paper-inputs-check typos-check
+
+[parallel]
+[private]
+_ci-validation: _check-sources test
+
+# Check coupled workflow and composite Action pins offline.
+actions-check:
+    {{ rrt }} actions check --policy .github/action-updates.toml {{ actions_inputs }}
 
 # Generate the changelog from authorized commits with the shared tooling.
 changelog:
     {{ managed }} research-repo-tools changelog generate
 
 # Check active tooling, documentation, workflow policy, and pinned inputs.
-check: lock-check justfile-check python-check toml-check markdown-check shell-check workflow-check workflow-allowlist-check paper-inputs-check typos-check
+check: _check-policy _check-sources
 
 # Final tooling validation; paper compilation is a separate manual gate.
-ci: check test
+ci: _check-policy _ci-validation
 
 # Show the available commands when invoked without a recipe.
 [default]
@@ -25,8 +41,8 @@ default: help
 fix:
     {{ rrt }} python fix
     just --fmt --unstable
-    {{ managed }} taplo fmt pyproject.toml rust-toolchain.toml tooling/papers.toml delaunay-validation/inputs.toml typos.toml
-    {{ managed }} rumdl fmt AGENTS.md CONTRIBUTING.md README.md SECURITY.md docs/BUILDING.md docs/SECURING.md delaunay-validation/README.md
+    {{ managed }} taplo fmt {{ toml_inputs }}
+    {{ managed }} rumdl fmt AGENTS.md README.md SECURITY.md docs/BUILDING.md docs/SECURING.md delaunay-validation/README.md
     uv run --locked --no-sync shfmt -w scripts/*.sh
 
 # List recipes and parameters in lexicographic order.
@@ -43,7 +59,7 @@ lock-check:
 
 # Check active Markdown; legacy manuscripts are outside this scope.
 markdown-check:
-    {{ managed }} rumdl check AGENTS.md CONTRIBUTING.md README.md SECURITY.md docs/BUILDING.md docs/SECURING.md delaunay-validation/README.md
+    {{ managed }} rumdl check AGENTS.md README.md SECURITY.md docs/BUILDING.md docs/SECURING.md delaunay-validation/README.md
 
 # Build and compare with the retained reviewer PDF without refreshing it.
 paper-artifact-check: paper-check
@@ -156,7 +172,7 @@ test:
 
 # Check active TOML declarations with managed Taplo.
 toml-check:
-    {{ managed }} taplo fmt --check pyproject.toml rust-toolchain.toml tooling/papers.toml delaunay-validation/inputs.toml typos.toml
+    {{ managed }} taplo fmt --check {{ toml_inputs }}
 
 # Check all declared base tool versions without installation.
 tools-check:
@@ -168,11 +184,19 @@ tools-export:
 
 # Check spelling in active tooling and guidance, excluding stored manuscripts.
 typos-check:
-    {{ managed }} typos AGENTS.md CONTRIBUTING.md README.md SECURITY.md docs/BUILDING.md docs/SECURING.md delaunay-validation/README.md scripts tests
+    {{ managed }} typos AGENTS.md README.md SECURITY.md docs/BUILDING.md docs/SECURING.md delaunay-validation/README.md scripts tests
 
-# Deliberately update Python declarations and the shared root lockfile.
+# Update the root Python dependencies and their published tooling supplier.
+update: update-python-dependencies
+
+# Update the maintainer-owned coupled Action pins in the checked scope.
+update-actions *args:
+    {{ rrt }} actions update --policy .github/action-updates.toml {{ actions_inputs }} "$@"
+
+# Adopt an eligible published supplier and synchronize the paper extras.
 update-python-dependencies:
-    {{ rrt }} deps update-python --all-projects
+    uv run --isolated --locked --only-group tooling research-repo-tools deps update-python --all-projects --adopt-supplier tooling
+    uv sync --locked --managed-python --group dev --group papers
 
 # Deliberately upgrade declared native tools and their pins.
 update-tools:
@@ -180,7 +204,7 @@ update-tools:
 
 # Require every external action to match the committed selected-actions policy.
 workflow-allowlist-check:
-    {{ rrt }} actions allowlist --policy .github/settings/actions-selected.json .github/workflows
+    {{ rrt }} actions allowlist --policy .github/settings/actions-selected.json {{ actions_inputs }}
 
 # Validate workflow syntax, YAML policy, and pinned-action security.
 workflow-check:
