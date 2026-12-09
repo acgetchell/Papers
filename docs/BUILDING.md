@@ -36,6 +36,33 @@ the first build; that is a typesetting dependency, not scientific input. Figure
 inputs are always the checked local snapshots; builds never fetch them or run
 scientific experiments.
 
+## Tooling checks and updates
+
+Run `just check` during development and `just test` for the integration tests
+under `tests/papers/`. For final validation, run `just ci`. It checks the lock,
+Justfile, Actions pins, and allowlist first, then runs the remaining checks and
+tests in parallel. Use `just --jobs 1 ci` for the same coverage in serial.
+These commands use the root environment and can run without TeX.
+`just fix` formats the tooling and documentation.
+
+Use `just update` to update Python dependencies. It runs the locked, isolated
+research-repo-tools updater against the `tooling` entry in
+`dependency-sources.toml`. A newer compatible, non-yanked PyPI release advances
+that entry, both package requirements, and the lockfile together. The recipe
+also updates the other Python dependencies and synchronizes the development
+and paper groups. Review the changes and run `just ci` and
+`just paper-artifact-check`.
+
+For an initial migration to a specific shared release, use
+`just shared-python-plan VERSION` and `just shared-python-update VERSION`.
+Python selectors, Ruff targets, and development tool versions follow the
+published package. Use `just update-tools` for declared native tools.
+
+Cargo builds reuse compilation output by host and Rust version. To choose its
+local directory, set `RESEARCH_REPO_TOOLS_CARGO_BUILD_HOME` to an absolute
+path. Full CI jobs cache compilation output by OS, architecture, tool
+declarations, and lockfile, then install and verify each declared tool.
+
 ## Commands
 
 | Command | Effect |
@@ -68,8 +95,8 @@ paper directory rebuilds that paper's standalone source variants. Changes to
 explicit shared bibliographies also rebuild their consumers. Changes to the
 paper toolchain, build scripts, or root Justfile rebuild all standalone TeX sources.
 
-Contributor merge requirements are documented in
-[CONTRIBUTING](../CONTRIBUTING.md#merge-requirements).
+The `Changed paper builds` result is one of the
+[required merge checks](SECURING.md#required-checks).
 
 Manual workflow dispatch builds all available sources. PDF-only directories
 have no source to compile. No scientific notebook is executed. The pilot keeps

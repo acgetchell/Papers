@@ -30,7 +30,7 @@ def test_figure_change_selects_its_paper() -> None:
 
 
 def test_documentation_only_change_selects_no_papers() -> None:
-    assert papers.affected_sources(ROOT, {"CONTRIBUTING.md", "SECURITY.md"}) == ()
+    assert papers.affected_sources(ROOT, {"README.md", "SECURITY.md"}) == ()
 
 
 @pytest.mark.parametrize("changed_input", ["justfile", "tooling/papers.toml"])

@@ -25,14 +25,14 @@ runs:
         version-file: pyproject.toml
         enable-cache: false
 
-    - name: Cache managed tools
+    - name: Cache managed Cargo compilation output
+      if: inputs.profile == 'full'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
       with:
-        path: ~/.cache/research-repo-tools
+        path: ${{ runner.temp }}/rrt-cargo-build
         key: >-
-          managed-tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.profile }}-${{
-          hashFiles('pyproject.toml','rust-toolchain.toml','.python-version','tooling/papers.toml') }}
-        restore-keys: managed-tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.profile }}-
+          cargo-build-v1-${{ runner.os }}-${{ runner.arch }}-${{
+          hashFiles('pyproject.toml','rust-toolchain.toml','tooling/papers.toml','uv.lock') }}
 
     - name: Install the locked tooling package
       shell: bash
@@ -47,6 +47,8 @@ runs:
     - name: Install and export declared base tools
       if: inputs.profile == 'full'
       shell: bash
+      env:
+        RESEARCH_REPO_TOOLS_CARGO_BUILD_HOME: ${{ runner.temp }}/rrt-cargo-build
       run: |
         set -euo pipefail
         uv run --locked --managed-python --only-group tooling research-repo-tools toolchain sync

@@ -6,6 +6,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # Maintainers update these coupled pins through just update-actions.
+    ignore:
+      - dependency-name: astral-sh/setup-uv
+      - dependency-name: github/codeql-action/*
     groups:
       actions:
         patterns: ['*']

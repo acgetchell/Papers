@@ -58,8 +58,8 @@ just paper-artifact-check
 ```
 
 The build writes to `target/papers/` and preserves the retained reviewer copy.
-See [reproduction and input updates](docs/BUILDING.md) and
-[contributor checks](CONTRIBUTING.md). Scientific notebooks and canonical
+See [the build guide](docs/BUILDING.md) for tooling checks, reproduction, and
+deliberate input updates. Scientific notebooks and canonical
 figures remain in their software repositories.
 
 PRs receive CodeRabbit review, tooling and security checks, and affected-paper

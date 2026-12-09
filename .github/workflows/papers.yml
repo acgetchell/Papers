@@ -51,6 +51,8 @@ jobs:
           persist-credentials: false
       - uses: $/.github/actions/setup-just
       - name: Install native paper dependencies and pinned TeX tools
+        env:
+          RESEARCH_REPO_TOOLS_CARGO_BUILD_HOME: ${{ runner.temp }}/rrt-cargo-build
         run: bash scripts/ci-paper-setup.sh
       - name: Resolve the Tectonic typesetting cache
         id: bundle
@@ -85,7 +87,12 @@ jobs:
       - name: Require selection and every selected paper build to succeed
         env:
           SELECT_RESULT: ${{ needs.select.result }}
+          SOURCES: ${{ needs.select.outputs.sources }}
           BUILD_RESULT: ${{ needs.compile.result }}
         run: |
           test "$SELECT_RESULT" = success
-          test "$BUILD_RESULT" = success || test "$BUILD_RESULT" = skipped
+          if [[ "$SOURCES" == '[]' ]]; then
+            test "$BUILD_RESULT" = skipped
+          else
+            test -n "$SOURCES" && test "$BUILD_RESULT" = success
+          fi
