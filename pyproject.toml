@@ -6,22 +6,22 @@ description = "Active manuscripts and reproducible research paper builds"
 requires-python = ">=3.15"
 
 [dependency-groups]
-tooling = ["research-repo-tools[python-tools]==0.3.6"]
+tooling = ["research-repo-tools[python-tools]==0.3.7"]
 dev = [
   { include-group = "security" },
   # The shared setup command requires this direct include.
   { include-group = "tooling" },
   "actionlint-py==1.7.12.25",
-  "shellcheck-py==0.11.0.1",
+  "shellcheck-py==0.12.0.1",
   "shfmt-py==4.3.0",
   "yamllint==1.38.0",
 ]
-papers = ["research-repo-tools[papers,python-tools]==0.3.6"]
+papers = ["research-repo-tools[papers,python-tools]==0.3.7"]
 security = [{ include-group = "tooling" }, "zizmor==1.33.1"]
 
 [tool.uv]
 package = false
-required-version = "==0.13.13"
+required-version = "==0.14.0"
 
 [tool.research-repo-tools]
 schema = 1

@@ -296,7 +296,7 @@ def _execute(resolved: _ResolvedSource, arguments: tuple[str, ...], *, root: Pat
     requirement = resolved.requirement
     if extras:
         requirement = PACKAGE + "[" + ",".join(sorted(extras)) + "]" + requirement[len(PACKAGE) :]
-    return subprocess.run(
+    result = subprocess.run(
         [
             "uvx",
             "--no-config",
@@ -316,7 +316,8 @@ def _execute(resolved: _ResolvedSource, arguments: tuple[str, ...], *, root: Pat
         env=environment,
         check=False,
         timeout=7200,
-    ).returncode
+    )
+    return result.returncode if result.returncode >= 0 else 128 - result.returncode
 
 
 def main(argv=None):
@@ -328,7 +329,7 @@ def main(argv=None):
     parser.add_argument("--commit", help="full lowercase 40-character Git commit SHA")
     parser.add_argument("--source-policy", type=Path, help="trusted dependency-sources.toml supplying the exact runtime selection")
     parser.add_argument("--selection", help="research-repo-tools source name in --source-policy")
-    parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--root", help="consumer root directory (default: current directory)")
     parser.add_argument("--extras", default="", help="comma-separated optional package extras, such as python-tools")
     parser.add_argument("--release-intent", action="store_true")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -337,6 +338,9 @@ def main(argv=None):
     mode.add_argument("--arguments-json", help="nonempty JSON array of tooling command arguments")
     parser.add_argument("--metadata-file", type=Path, help="saved exact metadata for legacy offline/local adoption only")
     args = parser.parse_args(argv)
+    if args.root == "":
+        parser.error("--root requires a nonempty path")
+    root = Path.cwd() if args.root is None else Path(args.root)
     try:
         if args.version is not None and args.release is not None:
             raise ValueError("supply the release once")
@@ -357,7 +361,7 @@ def main(argv=None):
             if args.metadata_file is not None:
                 raise ValueError("saved metadata is only supported for legacy offline adoption")
             return run_tooling(
-                source, tuple(arguments), root=args.root, release_intent=args.release_intent, extras=tuple(args.extras.split(",")) if args.extras else ()
+                source, tuple(arguments), root=root, release_intent=args.release_intent, extras=tuple(args.extras.split(",")) if args.extras else ()
             )
         arguments = ("toolchain", "adopt", "--dry-run" if args.dry_run else "--apply")
         if args.metadata_file is not None:
@@ -365,8 +369,8 @@ def main(argv=None):
                 raise ValueError("legacy offline adoption does not accept extras")
             if args.release_intent:
                 raise ValueError("saved metadata does not prove publication for release intent")
-            return _execute(_resolve(source, metadata_file=args.metadata_file), arguments, root=args.root, local_artifact=True)
-        return run_tooling(source, arguments, root=args.root, release_intent=args.release_intent, extras=tuple(args.extras.split(",")) if args.extras else ())
+            return _execute(_resolve(source, metadata_file=args.metadata_file), arguments, root=root, local_artifact=True)
+        return run_tooling(source, arguments, root=root, release_intent=args.release_intent, extras=tuple(args.extras.split(",")) if args.extras else ())
     except subprocess.TimeoutExpired as error:
         print(f"Python adoption bootstrap: tooling timed out after {error.timeout} seconds", file=sys.stderr)
         return 1
