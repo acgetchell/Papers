@@ -18,7 +18,7 @@ jobs:
       contents: write
       pull-requests: write
     # Exact published research-repo-tools v0.2.3 source, reviewed for this caller.
-    uses: acgetchell/research-repo-tools/.github/workflows/dependabot-approve.yml@4085125526e21b2855eb7c61a52ee312782ae31a
+    uses: acgetchell/research-repo-tools/.github/workflows/dependabot-approve.yml@b95d5b24b20e4682bf575c6d7bf6ddf61b9dd2ea
     with:
       repository: acgetchell/Papers
       policy: >-
