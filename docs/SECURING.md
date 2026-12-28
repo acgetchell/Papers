@@ -57,7 +57,7 @@ all required checks. No blanket human approval is required for ordinary papers.
 self-approval, so maintainer-authored control changes require deliberate manual
 review and use of the existing administrator
 bypass, or an additional trusted human code owner. Automation must not use
-that bypass. See [GitHub's CODEOWNERS documentation](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).
+that bypass. See [GitHub's CODEOWNERS documentation][codeowners].
 
 ## Required checks
 
@@ -112,6 +112,13 @@ uploads SARIF to code scanning. CodeQL covers Actions and Python; no Rust crate
 or notebook workload is run in this repository. Workflow checking also enforces
 the selected-actions policy through the shared allowlist command.
 
+`just check` and `just ci` run `just semgrep` on workflow and action YAML.
+The shared rules check external commit pins, inline version comments,
+checkout credential persistence and locked uv sync commands. The scanner
+runs locally from the development group. RRT verifies its JSON and SARIF
+reports under `target/security/semgrep/`. Use `just semgrep-validate` to
+validate the rules and `just semgrep-test` to run their packaged fixtures.
+
 CodeRabbit automatically reviews PRs and subsequent pushes, including drafts.
 Its `reviews.auto_approvals.enabled` setting requests changes for blocking
 findings and approves after required threads are resolved, the latest commit
@@ -139,18 +146,27 @@ enabled. Hosted uv version updates are paused until its updater supports the
 inherited Python 3.15 baseline. Keep the dependency graph enabled: its separate
 uv graph jobs may still fail until upstream support lands. OSV continues to
 audit the actual root lockfile. Use [`just update`](BUILDING.md#tooling-checks-and-updates)
-for Python dependencies while [Dependabot's Python 3.15 support](https://github.com/dependabot/dependabot-core/issues/16524)
+to update uv, managed tools and Python dependencies and audit the final lock.
+Use `just update-python-dependencies` for Python alone while
+[Dependabot's Python 3.15 support](https://github.com/dependabot/dependabot-core/issues/16524)
 is pending.
 
 The setup-uv and CodeQL pins are maintained together across workflows and the
 setup composite. For a CodeQL update, set all three selectors and the reviewed
 tag and commit in `.github/action-updates.toml`. Preview changes with
 `just update-actions --dry-run`, apply them with `just update-actions`, and
-verify the pins offline with `just actions-check`. Dependabot manages the
-remaining Actions updates.
+verify the pins offline with `just actions-check`. This also checks consistency
+across uses of cache, checkout and artifact upload. Dependabot manages the
+remaining Actions updates except the shared approval workflow.
 
-The Dependabot caller reuses the approval workflow at the exact
-`research-repo-tools` v0.2.3 commit. It runs from trusted base-branch policy,
+The [RRT adoption plan](BUILDING.md#updating-rrt-and-the-dependabot-workflow)
+pins the Dependabot approval workflow to the commit for the installed
+`research-repo-tools` release. Keep this workflow out of independent
+Dependabot updates. The required Tooling validation job checks the commit
+against the published release online with a step-scoped read-only token.
+The local tests check the version comment and update policy offline.
+
+The approval job runs from trusted base-branch policy,
 never checks out PR code, verifies signed Dependabot commits and current-head
 identity, and accepts only explicitly listed dependency files. It then approves
 and enables native squash auto-merge; CI, code scanning, thread resolution, and
@@ -197,3 +213,5 @@ only when it does not already exist; never create duplicate rulesets. Re-read
 settings after applying them and verify that required names match real check
 runs. Keep these controls separate from workflow YAML permissions and
 `SECURITY.md`'s vulnerability-reporting policy.
+
+[codeowners]: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners

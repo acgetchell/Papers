@@ -6,8 +6,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    # Maintainers update these coupled pins through just update-actions.
     ignore:
+      # The shared Python adoption plan updates this workflow with the package.
+      - dependency-name: acgetchell/research-repo-tools/.github/workflows/dependabot-approve.yml
+      # Maintainers update these coupled pins through just update-actions.
       - dependency-name: astral-sh/setup-uv
       - dependency-name: github/codeql-action/*
     groups:

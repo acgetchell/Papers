@@ -40,23 +40,72 @@ scientific experiments.
 
 Run `just check` during development and `just test` for the integration tests
 under `tests/papers/`. For final validation, run `just ci`. It checks the lock,
-Justfile, Actions pins, and allowlist first, then runs the remaining checks and
-tests in parallel. Use `just --jobs 1 ci` for the same coverage in serial.
+Justfile, base toolchain, Actions pins, and allowlist first, then runs the
+remaining checks, shared Semgrep fixtures, and tests in parallel.
+Use `just --jobs 1 ci` for the same coverage in serial.
 These commands use the root environment and can run without TeX.
-`just fix` formats the tooling and documentation.
+`just markdown-check` checks every raw line against the 160-character limit,
+including tables and URLs, then runs rumdl. It shares the Justfile's
+`markdown_inputs` selection with `just fix` and `just typos-check`. Formatting
+stays within the active documentation and tooling.
 
-Use `just update` to update Python dependencies. It runs the locked, isolated
-research-repo-tools updater against the `tooling` entry in
-`dependency-sources.toml`. A newer compatible, non-yanked PyPI release advances
-that entry, both package requirements, and the lockfile together. The recipe
-also updates the other Python dependencies and synchronizes the development
-and paper groups. Review the changes and run `just ci` and
-`just paper-artifact-check`.
+Run `just update` to upgrade uv through its installation owner, upgrade the
+managed base tools, update Python dependencies, and audit the resulting
+`uv.lock` with OSV. This can update the system installation of uv. A failure
+stops the sequence and leaves completed steps in place for review.
 
-For an initial migration to a specific shared release, use
-`just shared-python-plan VERSION` and `just shared-python-update VERSION`.
-Python selectors, Ruff targets, and development tool versions follow the
-published package. Use `just update-tools` for declared native tools.
+For Python dependencies alone, use `just update-python-dependencies`. It runs
+the locked, isolated research-repo-tools (RRT) updater against the `tooling`
+entry in `dependency-sources.toml` and synchronizes the development and paper
+groups. Run `just security-osv` to audit the lockfile separately.
+
+Both toolchains inherit Python, its development tools, and the Rust channel
+from the published RRT package. Keep the root `rust-toolchain.toml` as the
+checked mirror. After a compiler change, run `just paper-setup` to provision
+the optional TeX tools for the new compiler.
+
+### Updating RRT and the Dependabot workflow
+
+The updater verifies the published workflow commit on GitHub even when the
+package is current. If anonymous API requests hit the rate limit, an
+authenticated GitHub CLI session can supply the lookup credential for the
+affected command. For example, run
+`RRT_GITHUB_LOOKUP_TOKEN="$(gh auth token --hostname github.com)" just update-python-dependencies`.
+For managed binary lookups, use `GH_TOKEN` with `just update-tools`.
+
+When a release would change the reusable workflow, `just update` stops before
+applying that change. Run `just shared-python-plan` and review the proposed
+source, requirements, lockfile and workflow commit. Use the printed plan ID
+with `just shared-python-update auto ID`. The ID applies only to the reviewed
+inputs. Rerun `just update` to reconcile Rust and the remaining dependencies
+and audit the final lock.
+
+For recovery when the locked updater cannot run, use
+`just shared-python-plan VERSION` and `just shared-python-update VERSION ID`.
+This standalone bootstrap updates the package requirements, lockfile, Rust
+channel and workflow. Align the `tooling` version in `dependency-sources.toml`
+with that exact release before running `just update`.
+
+Compare `just templates python-bootstrap.py` with `tooling/python-bootstrap.py`
+and adopt any changes from the published template. The hosted Tooling
+validation job runs `just shared-python-workflows-check` before `just ci`.
+Run that online check separately to verify the release commit locally.
+Then run `just fix`, `just check`, `just ci` and `just paper-artifact-check`.
+
+### Managing installed tools
+
+Use `just tools-check` to verify the base tools and `just tools-sync` to repair
+missing installations. Both accept repeatable `--tool NAME` selections, as do
+`just tools-export` and `just tools-run`. Use `just tools-sync-binaries` for
+the release binaries alone. Preview base tool upgrades with
+`just update-tools --dry-run` and uv upgrades with `just update-uv --dry-run`.
+Omit `--dry-run` to apply the selected upgrade through its installation owner.
+
+Preview shared cleanup with `just clean --dry-run`. Add `--keep-root PATH`
+for each other repository sharing the tool store. Stop active writers before
+running the same command without `--dry-run`. This removes obsolete managed
+tools, stale reviews and retained coverage, then prunes the shared uv cache.
+Use `just paper-clean` for generated paper output alone.
 
 Cargo builds reuse compilation output by host and Rust version. To choose its
 local directory, set `RESEARCH_REPO_TOOLS_CARGO_BUILD_HOME` to an absolute

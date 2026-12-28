@@ -127,6 +127,8 @@ def _read(url: str) -> bytes:
                 raise ValueError("source response must contain bytes")
             if len(data) > _LIMIT:
                 raise ValueError("source metadata exceeds the byte limit")
+            if missing := getattr(response, "length", None):
+                raise http.client.IncompleteRead(b"", missing)
             return data
     except urllib.error.HTTPError as error:
         error.close()
@@ -256,12 +258,14 @@ def run_tooling(source: Source, arguments: tuple[str, ...], *, root: Path, relea
 
 
 def _tooling_command(arguments: tuple[str, ...]) -> list[str]:
-    """Select interpreter flags from release group options, preserving forwarded arguments."""
+    """Select interpreter flags for isolated releases and tagging, preserving forwarded arguments."""
     tokens = iter(arguments)
     for token in tokens:
         if token in {"--config", "--root"}:
             next(tokens, None)
         elif not token.startswith(("--config=", "--root=")):
+            if token == "changelog" and next(tokens, None) == "tag" and "--isolated-runtime" in tokens:
+                return ["python", "-I", "-m", "research_repo_tools"]
             if token != "release":
                 return [PACKAGE]
             break
@@ -333,9 +337,10 @@ def main(argv=None):
     parser.add_argument("--extras", default="", help="comma-separated optional package extras, such as python-tools")
     parser.add_argument("--release-intent", action="store_true")
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--dry-run", action="store_true", help="preview toolchain adoption")
     mode.add_argument("--apply", action="store_true", help="apply toolchain adoption")
+    mode.add_argument("--apply-plan", metavar="ID", help="apply the reviewed supplier workflow migration")
     mode.add_argument("--arguments-json", help="nonempty JSON array of tooling command arguments")
+    mode.add_argument("--dry-run", action="store_true", help="preview toolchain adoption")
     parser.add_argument("--metadata-file", type=Path, help="saved exact metadata for legacy offline/local adoption only")
     args = parser.parse_args(argv)
     if args.root == "":
@@ -364,6 +369,8 @@ def main(argv=None):
                 source, tuple(arguments), root=root, release_intent=args.release_intent, extras=tuple(args.extras.split(",")) if args.extras else ()
             )
         arguments = ("toolchain", "adopt", "--dry-run" if args.dry_run else "--apply")
+        if args.apply_plan is not None:
+            arguments = ("toolchain", "adopt", "--apply-plan", args.apply_plan)
         if args.metadata_file is not None:
             if args.extras:
                 raise ValueError("legacy offline adoption does not accept extras")

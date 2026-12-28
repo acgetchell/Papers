@@ -1,22 +1,27 @@
 set positional-arguments
 
 rrt := "uv run --locked --no-sync --no-python-downloads research-repo-tools"
+supplier := "uv run --isolated --locked --only-group tooling research-repo-tools"
+supplier_update := "tooling"
+bootstrap := "uv run --no-config --no-project --managed-python --script tooling/python-bootstrap.py"
 managed := rrt + " toolchain run --"
+managed_files := managed + " research-repo-tools files run"
 paper_rrt := rrt + " --root . --config tooling/papers.toml"
 paper_managed := paper_rrt + " toolchain run --"
 paper_source := "delaunay-validation/validation.tex"
-actions_inputs := ".github/workflows .github/actions/setup-just/action.yml"
+actions_inputs := ".github/workflows .github/actions"
+markdown_inputs := "--include AGENTS.md --include README.md --include SECURITY.md --include delaunay-validation/README.md --include docs/BUILDING.md --include docs/SECURING.md"
 toml_inputs := ".github/action-updates.toml delaunay-validation/inputs.toml dependency-sources.toml pyproject.toml rust-toolchain.toml tooling/papers.toml typos.toml"
 
 [private]
-_check-policy: lock-check justfile-check actions-check workflow-allowlist-check
+_check-policy: lock-check justfile-check tools-check actions-check workflow-allowlist-check
 
 [private]
-_check-sources: python-check toml-check markdown-check shell-check workflow-check paper-inputs-check typos-check
+_check-sources: python-check toml-check markdown-check shell-check workflow-check semgrep paper-inputs-check typos-check
 
 [parallel]
 [private]
-_ci-validation: _check-sources test
+_ci-validation: _check-sources semgrep-test test
 
 # Check coupled workflow and composite Action pins offline.
 actions-check:
@@ -26,11 +31,19 @@ actions-check:
 changelog:
     {{ managed }} research-repo-tools changelog generate
 
+# Preview the changelog without writing files.
+changelog-preview *args:
+    {{ managed }} research-repo-tools changelog generate --dry-run "$@"
+
 # Check active tooling, documentation, workflow policy, and pinned inputs.
 check: _check-policy _check-sources
 
-# Final tooling validation; paper compilation is a separate manual gate.
+# Run tooling checks, shared rule fixtures, and integration tests.
 ci: _check-policy _ci-validation
+
+# Remove obsolete shared tools, coverage and reviews and prune uv's cache. Preview with --dry-run.
+clean *args:
+    uv run --no-cache --locked --no-sync --no-python-downloads research-repo-tools clean "$@"
 
 # Show the available commands when invoked without a recipe.
 [default]
@@ -42,7 +55,7 @@ fix:
     {{ rrt }} python fix
     just --fmt --unstable
     {{ managed }} taplo fmt {{ toml_inputs }}
-    {{ managed }} rumdl fmt AGENTS.md README.md SECURITY.md docs/BUILDING.md docs/SECURING.md delaunay-validation/README.md
+    {{ managed_files }} {{ markdown_inputs }} -- rumdl fmt
     uv run --locked --no-sync shfmt -w scripts/*.sh
 
 # List recipes and parameters in lexicographic order.
@@ -57,9 +70,10 @@ justfile-check:
 lock-check:
     uv lock --check --offline
 
-# Check active Markdown; legacy manuscripts are outside this scope.
+# Check raw line lengths and Markdown style in the active documentation.
 markdown-check:
-    {{ managed }} rumdl check AGENTS.md README.md SECURITY.md docs/BUILDING.md docs/SECURING.md delaunay-validation/README.md
+    {{ rrt }} files check-lines --limit 160 {{ markdown_inputs }}
+    {{ managed_files }} {{ markdown_inputs }} -- rumdl check
 
 # Build and compare with the retained reviewer PDF without refreshing it.
 paper-artifact-check: paper-check
@@ -144,9 +158,48 @@ security-secrets *args:
 security-workflows *args:
     {{ rrt }} zizmor check "$@"
 
+# Scan workflow and action metadata with the selected shared rules.
+semgrep:
+    {{ rrt }} semgrep scan \
+        --include ':(glob).github/workflows/**/*.yml' --include ':(glob).github/workflows/**/*.yaml' \
+        --include ':(glob).github/actions/**/*.yml' --include ':(glob).github/actions/**/*.yaml' \
+        --include ':(glob)**/action.yml' --include ':(glob)**/action.yaml'
+    {{ rrt }} semgrep check-reports
+
+# Exercise the fixtures shipped with the selected shared rules.
+semgrep-test:
+    {{ rrt }} semgrep check-fixtures
+
+# Validate the shared rules with the locked scanner.
+semgrep-validate:
+    {{ rrt }} semgrep validate
+
 # Install the declared base tools and synchronize the root environment.
 setup:
     uv run --locked --managed-python --only-group tooling research-repo-tools setup
+
+# Preview the configured supplier update or an exact release and its workflow pins.
+shared-python-plan version="auto":
+    if [ "$1" = auto ]; then \
+        {{ supplier }} deps update-python --adopt-supplier {{ supplier_update }} --dry-run; \
+    else \
+        {{ bootstrap }} "$1" --dry-run; \
+    fi
+
+# Apply the reviewed supplier plan, using auto or the previewed exact release.
+shared-python-update version plan_id="":
+    if [ "$1" = auto ]; then \
+        {{ supplier }} deps update-python --adopt-supplier {{ supplier_update }} --apply-plan "${2:?Pass the plan ID from just shared-python-plan}"; \
+    elif [ -n "$2" ]; then \
+        {{ bootstrap }} "$1" --apply-plan "$2"; \
+    else \
+        {{ bootstrap }} "$1" --apply; \
+    fi
+    uv sync --locked --managed-python --group dev --group papers
+
+# Compare the declared workflow pins with the published supplier release online.
+shared-python-workflows-check:
+    {{ supplier }} toolchain supplier-workflows-check
 
 # Check shell syntax, formatting, and ShellCheck diagnostics.
 shell-check:
@@ -154,17 +207,13 @@ shell-check:
     uv run --locked --no-sync shfmt -d scripts/*.sh
     uv run --locked --no-sync shellcheck scripts/*.sh
 
-# Preview a shared-package upgrade and its inherited Python mirrors.
-shared-python-plan version:
-    uv run --no-config --no-project --isolated --managed-python --script tooling/python-bootstrap.py "$1" --dry-run
-
-# Deliberately adopt a published shared-package release and its Python baseline.
-shared-python-update version:
-    uv run --no-config --no-project --isolated --managed-python --script tooling/python-bootstrap.py "$1" --apply
-
 # Discover existing native TeX libraries through the shared implementation.
 tectonic +args:
     {{ paper_rrt }} tectonic "$@"
+
+# Inspect or export templates from the installed release.
+templates +args:
+    {{ rrt }} templates "$@"
 
 # Run manuscript policy and integration tests in the root environment.
 test:
@@ -174,33 +223,49 @@ test:
 toml-check:
     {{ managed }} taplo fmt --check {{ toml_inputs }}
 
-# Check all declared base tool versions without installation.
-tools-check:
-    {{ rrt }} toolchain check
+# Verify the inherited compiler and base tools, optionally selecting --tool NAME.
+tools-check *args:
+    {{ rrt }} toolchain check "$@"
 
 # Export verified managed tool paths for GitHub Actions.
-tools-export:
-    {{ rrt }} toolchain export
+tools-export *args:
+    {{ rrt }} toolchain export "$@"
+
+# Run a command with the verified toolchain or a selection of managed tools.
+tools-run +args:
+    {{ rrt }} toolchain run "$@"
+
+# Install or repair the managed tools, optionally selecting --tool NAME.
+tools-sync *args:
+    {{ rrt }} toolchain sync "$@"
+
+# Install only the pinned release binaries without building Cargo tools.
+tools-sync-binaries:
+    uv run --locked --no-sync --no-python-downloads python -I -X utf8 -m research_repo_tools toolchain sync-binaries
 
 # Check spelling in active tooling and guidance, excluding stored manuscripts.
 typos-check:
-    {{ managed }} typos AGENTS.md README.md SECURITY.md docs/BUILDING.md docs/SECURING.md delaunay-validation/README.md scripts tests
+    {{ managed_files }} {{ markdown_inputs }} --include scripts --include tests -- typos
 
-# Update the root Python dependencies and their published tooling supplier.
-update: update-python-dependencies
+# Upgrade uv, base tools and Python dependencies, then audit the final lock.
+update: update-uv update-tools update-python-dependencies security-osv
 
 # Update the maintainer-owned coupled Action pins in the checked scope.
 update-actions *args:
     {{ rrt }} actions update --policy .github/action-updates.toml {{ actions_inputs }} "$@"
 
-# Adopt an eligible published supplier and synchronize the paper extras.
+# Update dependencies and synchronize the paper extras after any reviewed workflow migration.
 update-python-dependencies:
-    uv run --isolated --locked --only-group tooling research-repo-tools deps update-python --all-projects --adopt-supplier tooling
+    {{ supplier }} deps update-python --all-projects --adopt-supplier {{ supplier_update }}
     uv sync --locked --managed-python --group dev --group papers
 
-# Deliberately upgrade declared native tools and their pins.
-update-tools:
-    {{ rrt }} toolchain upgrade
+# Upgrade declared base tools and their pins or preview with --dry-run.
+update-tools *args:
+    {{ rrt }} toolchain upgrade "$@"
+
+# Reconcile the uv pin through its installation owner or preview with --dry-run.
+update-uv *args:
+    uv run --no-config --no-sync --no-python-downloads research-repo-tools deps update-uv "$@"
 
 # Require every external action to match the committed selected-actions policy.
 workflow-allowlist-check:

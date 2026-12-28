@@ -3,6 +3,7 @@ schema = 1
 [toolchain]
 inherit-python = true
 inherit-python-tools = true
+inherit-rust = true
 
 [toolchain.cargo]
 tectonic = "0.17.0"

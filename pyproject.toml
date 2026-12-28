@@ -6,22 +6,34 @@ description = "Active manuscripts and reproducible research paper builds"
 requires-python = ">=3.15"
 
 [dependency-groups]
-tooling = ["research-repo-tools[python-tools]==0.3.7"]
+tooling = ["research-repo-tools[python-tools]==0.3.8"]
 dev = [
   { include-group = "security" },
   # The shared setup command requires this direct include.
   { include-group = "tooling" },
   "actionlint-py==1.7.12.25",
+  "research-repo-tools[python-tools,semgrep]==0.3.8",
   "shellcheck-py==0.12.0.1",
   "shfmt-py==4.3.0",
   "yamllint==1.38.0",
 ]
-papers = ["research-repo-tools[papers,python-tools]==0.3.7"]
+papers = [
+  # Decode the pilot PDF's embedded Type 1 fonts with RRT's selected pypdf.
+  "pypdf[fonts]",
+  "research-repo-tools[papers,python-tools]==0.3.8",
+]
 security = [{ include-group = "tooling" }, "zizmor==1.33.1"]
 
 [tool.uv]
+override-dependencies = [
+  "jsonschema==4.26.0",
+  "mcp==1.30.0",
+  "tomli==2.5.0",
+  "wcmatch==13.0.2",
+]
 package = false
 required-version = "==0.14.0"
+no-build-package = ["semgrep"]
 
 [tool.research-repo-tools]
 schema = 1
@@ -30,14 +42,28 @@ schema = 1
 owner = "acgetchell"
 repository = "Papers"
 
+[tool.research-repo-tools.semgrep]
+shared-rules = [
+  "rrt.github-actions.checkout-persist-credentials-false",
+  "rrt.github-actions.external-action-sha-pinned",
+  "rrt.github-actions.external-action-version-comment",
+  "rrt.github-actions.uv-sync-locked-in-workflows",
+]
+
 [tool.research-repo-tools.toolchain]
 inherit-python = true
 inherit-python-tools = true
+inherit-rust = true
+
+[[tool.research-repo-tools.toolchain.supplier-workflows]]
+path = ".github/workflows/dependabot-auto-merge.yml"
+job = "approve-and-enable-auto-merge"
+reusable = "dependabot-approve.yml"
 
 [tool.research-repo-tools.toolchain.binaries]
 gitleaks = "8.30.1"
-osv-scanner = "2.7.1"
-rumdl = "0.3.0"
+osv-scanner = "2.8.1"
+rumdl = "0.4.4"
 
 [tool.research-repo-tools.toolchain.cargo]
 git-cliff = "2.14.2"
@@ -72,5 +98,6 @@ line-length = 160
 line-length = 160
 
 [tool.uv.dependency-groups]
+dev = { requires-python = ">=3.15" }
 papers = { requires-python = ">=3.15" }
 tooling = { requires-python = ">=3.15" }

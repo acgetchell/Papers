@@ -6,6 +6,9 @@
 
 [consistency]
 actions = [
+  "actions/cache",
+  "actions/checkout",
+  "actions/upload-artifact",
   "astral-sh/setup-uv",
   "github/codeql-action/analyze",
   "github/codeql-action/init",
