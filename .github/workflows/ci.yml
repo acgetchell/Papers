@@ -23,5 +23,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-just
+      - name: Verify the Dependabot workflow commit against the published RRT release
+        env:
+          RRT_GITHUB_LOOKUP_TOKEN: ${{ github.token }}
+        run: just shared-python-workflows-check
       - name: Validate active tooling and pinned inputs
         run: just ci

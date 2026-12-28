@@ -42,7 +42,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-      run: uv run --locked --no-sync --no-python-downloads research-repo-tools toolchain sync-binaries
+      run: uv run --locked --no-sync --no-python-downloads python -I -X utf8 -m research_repo_tools toolchain sync-binaries
 
     - name: Install and export declared base tools
       if: inputs.profile == 'full'
@@ -51,9 +51,9 @@ runs:
         RESEARCH_REPO_TOOLS_CARGO_BUILD_HOME: ${{ runner.temp }}/rrt-cargo-build
       run: |
         set -euo pipefail
-        uv run --locked --managed-python --only-group tooling research-repo-tools toolchain sync
+        uv run --locked --no-sync --no-python-downloads just tools-sync
         uv sync --locked --managed-python --group dev --group papers
-        uv run --locked --no-sync --no-python-downloads research-repo-tools toolchain export
+        uv run --locked --no-sync --no-python-downloads just tools-export
 
     - name: Install security Python tools
       if: inputs.profile == 'security'

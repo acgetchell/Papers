@@ -13,6 +13,7 @@ from research_repo_tools.config import load
 from research_repo_tools.paper_dates import read_source_date
 from research_repo_tools.process import run_command
 from research_repo_tools.toolchain_config import load as load_toolchain
+from research_repo_tools.toolchain_config import shared_rust_channel
 
 ROOT = Path(__file__).resolve().parents[2]
 PAPER = ROOT / "delaunay-validation"
@@ -74,11 +75,15 @@ def test_duplicate_manifest_entry_fails(copied_paper: Path) -> None:
 
 
 def test_optional_paper_tools_share_root_selectors() -> None:
-    base = load_toolchain(load(root=ROOT))
-    paper = load_toolchain(load(ROOT / "tooling/papers.toml", root=ROOT))
+    settings = load(root=ROOT)
+    paper_settings = load(ROOT / "tooling/papers.toml", root=ROOT)
+    assert settings.toolchain.inherit_rust and paper_settings.toolchain.inherit_rust
+    base = load_toolchain(settings)
+    paper = load_toolchain(paper_settings)
     assert paper.root == base.root == ROOT
     assert paper.python_request == base.python_request
     assert paper.rust == base.rust
+    assert base.rust is not None and base.rust.channel == shared_rust_channel()
     assert {tool.package for tool in paper.cargo} == {"tectonic", "tex-fmt"}
     assert not {tool.package for tool in base.cargo} & {"tectonic", "tex-fmt"}
     assert read_source_date(PAPER / "validation.tex").raw == "July 6, 2026"
