@@ -8,6 +8,10 @@ present here.
 
 ## Prerequisites
 
+On macOS, both the root setup and paper builds require Apple silicon. Use a
+native arm64 shell and Python interpreter. The locked Semgrep release ships
+only an arm64 wheel for macOS.
+
 Complete the [root setup](../README.md#quickstart). Paper tools are a separate
 opt-in configuration in `tooling/papers.toml`, sharing the root Rust and Python
 selectors. That configuration pins Tectonic and tex-fmt. Install ChkTeX using a

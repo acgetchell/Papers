@@ -38,6 +38,8 @@ input changes. PDF-only records have no LaTeX source to build in this repository
 
 ## Quickstart
 
+On macOS, use [Apple silicon with a native arm64 shell](docs/BUILDING.md#prerequisites).
+
 Install the uv version declared in [pyproject.toml](pyproject.toml), then
 bootstrap the shared tooling from the repository root:
 
